@@ -45,24 +45,28 @@ Add new rows at the bottom. Never delete a row; if a decision changes, add a new
 | D10 | 2026-12-08 | Git flow: **trunk-based**, feature branch → PR → other person reviews → merge to `main` → auto-deploy | Simple for two people, every change reviewed | |
 | D11 | 2026-12-08 | MVP scope: **RAG chat only** | Ship the core value first | |
 | D12 | 2026-12-08 | Source docs live in the repo under `content/` | Content changes are reviewed in PRs like code | |
+| D13 | 2026-12-29 | Public traffic enters through an **Application Load Balancer** (HTTPS) | Single public entry point | |
+| D14 | 2026-12-29 | FastAPI is **private**; only the Next.js server calls it | Harder to abuse, protects Bedrock spend | Refines D1 |
 
 ## 5. Architecture
 
 ```mermaid
-flowchart LR
+flowchart TB
     student(["Student"])
     dev(["Amir & Negar"])
 
     subgraph GH["GitHub"]
         repo[("Repo")]
         gha["GitHub Actions<br/>test · build · deploy"]
+        tf["Terraform<br/>creates AWS resources"]
     end
 
     subgraph AWS["AWS"]
+        alb["Load balancer<br/>(HTTPS)"]
         ecr[("ECR")]
         subgraph ECS["ECS Fargate"]
             web["Next.js<br/>(Docker)"]
-            api["FastAPI<br/>(Docker)"]
+            api["FastAPI<br/>(Docker, private)"]
         end
         subgraph RAG["Bedrock RAG"]
             kb["Knowledge Base"]
@@ -73,11 +77,13 @@ flowchart LR
     end
 
     dev -- "PR / merge" --> repo --> gha
+    gha -- "runs" --> tf
+    tf -- "creates" --> AWS
     gha -- "Docker images" --> ecr --> ECS
-    gha -- "Terraform" --> AWS
-    gha -- "content/" --> docs --> kb --> vec
+    gha -- "content/ + sync" --> docs --> kb
+    kb <--> vec
 
-    student --> web --> api
+    student --> alb --> web --> api
     api -- "question" --> kb
     kb -- "chunks" --> llm
     llm -- "answer + sources" --> api
@@ -85,12 +91,15 @@ flowchart LR
 
 ## 6. Open questions
 
+- Which Bedrock model?
+
 ## 7. Progress log
 
 Newest first. One entry per PR or work session: date, who, what changed, links.
 
 | Date | Who | What |
 |---|---|---|
+| 2026-12-29 | Negar | Reviewed architecture: added load balancer, made API private (D13, D14), clarified Terraform in the diagram, added open question on the Bedrock model. |
 | 2026-12-08 | Amir | Added README.md and Python .gitignore. |
 | 2026-12-08 | Amir | Project kicked off. Stack and architecture decided (D1–D12). Created this handoff. |
 
